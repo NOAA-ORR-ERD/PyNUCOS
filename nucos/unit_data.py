@@ -12,6 +12,7 @@ or a file:
 """
 from __future__ import unicode_literals, absolute_import
 import itertools
+import sys
 
 
 ConvertDataUnits = {
@@ -338,7 +339,7 @@ ConvertDataUnits = {
     # a lot of overlap here with mass fraction, as some units do not allude to
     # a specific unit (% for example).
     'Volume Fraction': {
-        'fraction (decimal)': (1.0, ['fraction', '1', 'mass per mass']),
+        'fraction (decimal)': (1.0, ['fraction', '1']),
         'percent': (0.01, ['%', 'parts per hundred']),
         'part per thousand': (1e-3, ["\N{PER MILLE SIGN}", '0/00', 'ppt', 'parts per thousand']),
         'part per million': (1e-6, ['ppm', 'parts per million']),
@@ -474,8 +475,11 @@ def dump_to_json(filename=None):
     """
     dumps the full unit data to JSON, for use in the Javascript version, or ...
     """
-    import sys
     import json
 
-    f = open(filename, 'w') if filename else sys.stdout
-    f.write(json.dumps(ConvertDataUnits, indent=2, separators=(',', ':')))
+    data = json.dumps(ConvertDataUnits, indent=2, separators=(',', ':'))
+    if filename:
+        with open(filename, 'w', encoding='utf-8') as f:
+            f.write(data)
+    else:
+        sys.stdout.write(data)

@@ -982,7 +982,7 @@ Volume Fraction:
 fraction (decimal)
 ..................
 
-    fraction, 1, mass per mass
+    fraction, 1
 
 percent
 .......

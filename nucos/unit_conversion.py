@@ -234,10 +234,20 @@ def get_primary_name(unit, unit_type=None):
     """
     unit = Simplify(unit)
     if unit_type is None:
-        unit_type = UNIT_TYPES[unit]
+        try:
+            unit_type = UNIT_TYPES[unit]
+        except KeyError:
+            raise NotSupportedUnitError(unit)
     else:
         unit_type = Simplify(unit_type)
-    return Converters[unit_type].GetPrimaryName(unit)
+    try:
+        converter = Converters[unit_type]
+    except KeyError:
+        raise InvalidUnitTypeError(unit_type)
+    try:
+        return converter.GetPrimaryName(unit)
+    except KeyError:
+        raise InvalidUnitError((unit, converter.Name))
 
 def get_primary_names(unit_type):
     """
@@ -289,7 +299,12 @@ def GetUnitAbbreviation(unit_type, unit):
     :param unit: the unit you want the abbreviation for: "gram", etc.
     """
     warnings.warn('`GetUnitAbbreviation` is deprecated -- use `get_abbreviation`', DeprecationWarning)
-    return ConvertDataUnits[unit_type][unit][1][0]
+    synonyms = ConvertDataUnits[unit_type][unit][1]
+    try:
+        return synonyms[0]
+    except IndexError:
+        # If there are no synonyms, return the primary name
+        return unit
 
 
 def is_same_unit(unit1, unit2):
@@ -354,12 +369,13 @@ class ConverterClass:
 
             for synonym in data[1]:
                 # duplicate check
-                if synonym in self.Synonyms:
+                simple_synonym = Simplify(synonym)
+                if simple_synonym in self.Synonyms:
                     raise ValueError("Duplicate synonym: "
                                      "unit_type: {}, name: {}".format(TypeName,
                                                                       synonym)
                                      )
-                self.Synonyms[Simplify(synonym)] = Pname
+                self.Synonyms[simple_synonym] = Pname
 
     def Convert(self, FromUnit, ToUnit, Value):
         """
@@ -461,15 +477,18 @@ class DensityConverterClass(ConverterClass):
             raise InvalidUnitError((ToUnit, self.Name))
 
         if FromUnit == "apidegree":
+            if Value == -131.5:
+                raise ValueError("API gravity cannot be -131.5 (division by zero)")
             # another Special case (could I do this the same as temp?)
             Value = 141.5 / (Value + 131.5)
             FromUnit = u"specificgravity(15\xb0c)"
 
         if ToUnit == "apidegree":
-            ToVal = (141.5 /
-                     (Value * self.Convertdata[FromUnit] /
-                      self.Convertdata[u"specificgravity(15\xb0c)"]) -
-                     131.5)
+            sg = (Value * self.Convertdata[FromUnit] /
+                  self.Convertdata[u"specificgravity(15\xb0c)"])
+            if sg == 0:
+                raise ValueError("Cannot convert zero density to API degree (division by zero)")
+            ToVal = (141.5 / sg) - 131.5
         else:
             ToVal = (Value *
                      self.Convertdata[FromUnit] /
@@ -497,6 +516,8 @@ class OilQuantityConverter:
 
         """
         Density = convert("Density", DensityUnits, "kg/m^3", Density)
+        if Density == 0:
+            raise ValueError("Density cannot be zero when converting mass to volume")
         Mass = convert("Mass", MassUnits, "kg", Mass)
 
         Volume = Mass / Density
@@ -595,10 +616,19 @@ def convert(unit1, unit2, value, unit_type=None):
         #                               .format(unit1, unit2))
 
         unit_type = Simplify(unit_type)
+        # Disambiguate shared concentration units (e.g. ppm, %, fraction)
+        # against mass/volume fraction units regardless of argument order.
+        if (unit_type == 'concentration'
+                and unit2 not in Converters[unit_type].Synonyms):
+            unit_type2 = UNIT_TYPES.get(unit2)
+            if (unit_type2 in ('massfraction', 'volumefraction')
+                    and unit1 in Converters[unit_type2].Synonyms):
+                unit_type = unit_type2
     else:
-        # the old API: specify the unit type
-        # re-defining the inputs:
-        unit_type, unit1, unit2, value = unit1, unit2, value, unit_type
+        # Support both legacy convert(unit_type, unit1, unit2, value)
+        # and convert(unit1, unit2, value, unit_type=...)
+        if not isinstance(unit_type, str):
+            unit_type, unit1, unit2, value = unit1, unit2, value, unit_type
         unit_type, unit1, unit2 = (Simplify(s)
                                    for s in (unit_type, unit1, unit2))
 
