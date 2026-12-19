@@ -230,7 +230,7 @@ Mass Fraction:
     nanogram per gram:  “nanogram per gram”, “ng/g”, “nanograms per gram”
 
 Volume Fraction:
-    fraction (decimal):  “fraction (decimal)”, “fraction”, “1”, “mass per mass”
+    fraction (decimal):  “fraction (decimal)”, “fraction”, “1”
     percent:  “percent”, “%”, “parts per hundred”
     part per thousand:  “part per thousand”, “‰”, “0/00”, “ppt”, “parts per thousand”
     part per million:  “part per million”, “ppm”, “parts per million”
